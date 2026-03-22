@@ -1,0 +1,102 @@
+package domain
+
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type WorkflowStep struct {
+	Name      string
+	JobType   string
+	Payload   map[string]any
+	DependsOn []string
+}
+
+type Workflow struct {
+	ID        string
+	Name      string
+	Steps     []WorkflowStep
+	CreatedAt time.Time
+}
+
+func NewWorkflow(name string) (*Workflow, error) {
+	if name == "" {
+		return nil, errors.New("workflow name cannot be empty")
+	}
+	return &Workflow{
+		ID:        uuid.New().String(),
+		Name:      name,
+		Steps:     []WorkflowStep{},
+		CreatedAt: time.Now().UTC(),
+	}, nil
+}
+
+func (w *Workflow) AddStep(name, jobType string, dependsOn []string) {
+	w.Steps = append(w.Steps, WorkflowStep{
+		Name:      name,
+		JobType:   jobType,
+		DependsOn: dependsOn,
+	})
+}
+
+func (w *Workflow) Validate() error {
+	index := map[string]int{}
+	for i, s := range w.Steps {
+		index[s.Name] = i
+	}
+
+	visited := map[string]bool{}
+	inStack := map[string]bool{}
+
+	var dfs func(name string) bool
+	dfs = func(name string) bool {
+		visited[name] = true
+		inStack[name] = true
+		i, ok := index[name]
+		if !ok {
+			return false
+		}
+		for _, dep := range w.Steps[i].DependsOn {
+			if !visited[dep] {
+				if dfs(dep) {
+					return true
+				}
+			} else if inStack[dep] {
+				return true
+			}
+		}
+		inStack[name] = false
+		return false
+	}
+
+	for _, s := range w.Steps {
+		if !visited[s.Name] {
+			if dfs(s.Name) {
+				return errors.New("cyclic dependency detected in workflow")
+			}
+		}
+	}
+	return nil
+}
+
+func (w *Workflow) RunnableSteps(completed map[string]bool) []WorkflowStep {
+	var runnable []WorkflowStep
+	for _, step := range w.Steps {
+		if completed[step.Name] {
+			continue
+		}
+		allDone := true
+		for _, dep := range step.DependsOn {
+			if !completed[dep] {
+				allDone = false
+				break
+			}
+		}
+		if allDone {
+			runnable = append(runnable, step)
+		}
+	}
+	return runnable
+}
