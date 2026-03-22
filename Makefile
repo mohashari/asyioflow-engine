@@ -1,5 +1,5 @@
 # Makefile
-.PHONY: build test lint proto run docker-up docker-down
+.PHONY: build test test-unit test-integration lint proto run docker-up docker-down
 
 build:
 	go build -o bin/server ./cmd/server
