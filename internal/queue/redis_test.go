@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/asyioflow/engine/internal/domain"
-	"github.com/asyioflow/engine/internal/queue"
-	"github.com/asyioflow/engine/tests/testutil"
+	"github.com/mohashari/asyioflow-engine/internal/domain"
+	"github.com/mohashari/asyioflow-engine/internal/queue"
+	"github.com/mohashari/asyioflow-engine/tests/testutil"
 )
 
 func TestRedisQueue_PushAndPop_ReturnsJobInOrder(t *testing.T) {

@@ -1,0 +1,37 @@
+syntax = "proto3";
+package asyioflow.v1;
+option go_package = "github.com/asyioflow/engine/internal/api/grpc/pb";
+
+service AysioFlowService {
+  rpc SubmitJob(SubmitJobRequest) returns (JobResponse);
+  rpc GetJob(GetJobRequest) returns (JobResponse);
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+}
+
+message SubmitJobRequest {
+  string type = 1;
+  string payload_json = 2;
+  int32 priority = 3;
+  int32 max_retries = 4;
+}
+
+message GetJobRequest {
+  string id = 1;
+}
+
+message CancelJobRequest {
+  string id = 1;
+}
+
+message JobResponse {
+  string id = 1;
+  string type = 2;
+  string status = 3;
+  int32 attempts = 4;
+  string error = 5;
+  string created_at = 6;
+}
+
+message CancelJobResponse {
+  bool success = 1;
+}

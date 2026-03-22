@@ -3,7 +3,7 @@ package queue
 import (
 	"context"
 
-	"github.com/asyioflow/engine/internal/domain"
+	"github.com/mohashari/asyioflow-engine/internal/domain"
 )
 
 type Queue interface {

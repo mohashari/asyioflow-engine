@@ -1,7 +1,7 @@
 # asyioflow-engine
 
-[![CI](https://github.com/asyioflow/engine/actions/workflows/ci.yml/badge.svg)](https://github.com/asyioflow/engine/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/asyioflow/engine)](https://goreportcard.com/report/github.com/asyioflow/engine)
+[![CI](https://github.com/mohashari/asyioflow-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/mohashari/asyioflow-engine/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/mohashari/asyioflow-engine)](https://goreportcard.com/report/github.com/mohashari/asyioflow-engine)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **Distributed task & workflow orchestration engine** — the core of the [AysioFlow](https://github.com/asyioflow) ecosystem.
@@ -43,7 +43,7 @@ Submit jobs, define multi-step workflows as DAGs, track status in real time, and
 
 ```bash
 # 1. Clone and start
-git clone https://github.com/asyioflow/engine
+git clone https://github.com/mohashari/asyioflow-engine
 cd engine
 docker-compose -f deployments/docker-compose.yml up -d
 

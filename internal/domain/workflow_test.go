@@ -3,7 +3,7 @@ package domain_test
 import (
 	"testing"
 
-	"github.com/asyioflow/engine/internal/domain"
+	"github.com/mohashari/asyioflow-engine/internal/domain"
 )
 
 func TestNewWorkflow_SetsDefaults(t *testing.T) {

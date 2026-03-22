@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/asyioflow/engine/internal/metrics"
+	"github.com/mohashari/asyioflow-engine/internal/metrics"
 )
 
 func TestMetricsHandler_ExposesPrometheusFormat(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/asyioflow/engine/internal/domain"
-	"github.com/asyioflow/engine/internal/queue"
-	"github.com/asyioflow/engine/internal/store"
+	"github.com/mohashari/asyioflow-engine/internal/domain"
+	"github.com/mohashari/asyioflow-engine/internal/queue"
+	"github.com/mohashari/asyioflow-engine/internal/store"
 )
 
 var ErrJobNotFound = errors.New("job not found")

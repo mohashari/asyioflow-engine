@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/asyioflow/engine/internal/domain"
+	"github.com/mohashari/asyioflow-engine/internal/domain"
 )
 
 func TestNewJob_SetsDefaultsCorrectly(t *testing.T) {
