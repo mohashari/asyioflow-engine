@@ -1,0 +1,161 @@
+openapi: "3.0.3"
+info:
+  title: AysioFlow Engine API
+  version: "1.0.0"
+  description: |
+    Distributed workflow orchestration engine. Submit jobs, track status, and cancel via REST.
+    gRPC endpoint also available on port 9090.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+paths:
+  /api/v1/jobs:
+    post:
+      summary: Submit a job
+      operationId: submitJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitJobRequest"
+            example:
+              type: "send-email"
+              payload:
+                to: "user@example.com"
+      responses:
+        "201":
+          description: Job created and queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          description: Missing or invalid job type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+
+  /api/v1/jobs/{id}:
+    get:
+      summary: Get job by ID
+      operationId: getJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Job ID
+      responses:
+        "200":
+          description: Job found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Cancel a job
+      operationId: cancelJob
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Job ID
+      responses:
+        "204":
+          description: Job cancelled successfully
+        "404":
+          description: Job not found
+
+  /metrics:
+    get:
+      summary: Prometheus metrics
+      description: Exposes Prometheus-compatible metrics for scraping
+      responses:
+        "200":
+          description: Metrics in Prometheus text format
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  schemas:
+    SubmitJobRequest:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          description: Job type identifier
+          example: send-email
+        payload:
+          type: object
+          description: Arbitrary job payload
+          additionalProperties: true
+        priority:
+          type: integer
+          description: "Job priority (1=low, 5=normal, 10=high)"
+          default: 5
+          minimum: 1
+          maximum: 10
+        max_retries:
+          type: integer
+          description: Maximum retry attempts on failure
+          default: 3
+          minimum: 0
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        status:
+          type: string
+          enum: [pending, queued, running, completed, failed, dead]
+        priority:
+          type: integer
+        attempts:
+          type: integer
+        max_retries:
+          type: integer
+        error:
+          type: string
+          nullable: true
+        payload:
+          type: object
+          additionalProperties: true
+        run_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
