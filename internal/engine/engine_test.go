@@ -79,3 +79,37 @@ func TestEngine_GetJob_ReturnsNotFoundForMissing(t *testing.T) {
 		t.Errorf("expected ErrJobNotFound, got %v", err)
 	}
 }
+
+func TestEngine_FailJob_RequeuesWhenAttemptsRemain(t *testing.T) {
+	e := newEngine(t)
+	ctx := context.Background()
+
+	job, _ := e.SubmitJob(ctx, "flaky", nil, engine.JobOptions{MaxRetries: 3})
+
+	if err := e.FailJob(ctx, job.ID, "connection timeout"); err != nil {
+		t.Fatalf("fail error: %v", err)
+	}
+
+	got, _ := e.GetJob(ctx, job.ID)
+	if got.Status != domain.StatusQueued {
+		t.Errorf("expected re-queued after failure, got %v", got.Status)
+	}
+	if got.Attempts != 1 {
+		t.Errorf("expected attempts=1, got %d", got.Attempts)
+	}
+}
+
+func TestEngine_FailJob_MovesToDeadWhenExhausted(t *testing.T) {
+	e := newEngine(t)
+	ctx := context.Background()
+
+	// MaxRetries=1 means only 1 attempt allowed; second failure exhausts it
+	job, _ := e.SubmitJob(ctx, "fragile", nil, engine.JobOptions{MaxRetries: 1})
+	e.FailJob(ctx, job.ID, "first failure")  // attempt 1, will re-queue
+	e.FailJob(ctx, job.ID, "second failure") // attempt 2 = exhausted
+
+	got, _ := e.GetJob(ctx, job.ID)
+	if got.Status != domain.StatusDead {
+		t.Errorf("expected Dead after max retries, got %v", got.Status)
+	}
+}

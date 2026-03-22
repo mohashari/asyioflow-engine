@@ -62,6 +62,46 @@ func (e *Engine) GetJob(ctx context.Context, id string) (*domain.Job, error) {
 	return job, err
 }
 
+func (e *Engine) FailJob(ctx context.Context, id string, errMsg string) error {
+	job, err := e.store.GetJob(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrJobNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	job.RecordAttempt()
+	job.Error = errMsg
+
+	if job.CanRetry() {
+		// Transition through Failed → Queued for retry
+		job.Status = domain.StatusRunning // set to a state that allows Failed transition
+		if err := job.TransitionTo(domain.StatusFailed); err != nil {
+			return err
+		}
+		if err := e.store.UpdateJob(ctx, job); err != nil {
+			return err
+		}
+		// Re-queue: transition to Queued
+		if err := job.TransitionTo(domain.StatusQueued); err != nil {
+			return err
+		}
+		if err := e.queue.Push(ctx, job); err != nil {
+			return err
+		}
+		return e.store.UpdateJob(ctx, job)
+	}
+
+	// Exhausted retries — move to Dead
+	job.Status = domain.StatusFailed
+	if err := job.TransitionTo(domain.StatusDead); err != nil {
+		job.Status = domain.StatusDead
+		job.UpdatedAt = time.Now().UTC()
+	}
+	return e.store.UpdateJob(ctx, job)
+}
+
 func (e *Engine) CancelJob(ctx context.Context, id string) error {
 	job, err := e.store.GetJob(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
