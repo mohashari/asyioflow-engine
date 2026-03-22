@@ -1,0 +1,117 @@
+package rest_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+
+	"github.com/asyioflow/engine/internal/api/rest"
+	"github.com/asyioflow/engine/internal/engine"
+	"github.com/asyioflow/engine/internal/queue"
+	"github.com/asyioflow/engine/internal/store"
+	"github.com/asyioflow/engine/tests/testutil"
+	"github.com/jmoiron/sqlx"
+	_ "github.com/lib/pq"
+)
+
+func newTestServer(t *testing.T) http.Handler {
+	t.Helper()
+	rc := testutil.StartRedis(t)
+	pg := testutil.StartPostgres(t)
+	db, err := sqlx.Connect("postgres", pg.DSN)
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	migrations, err := os.ReadFile("../../../migrations/001_create_jobs.sql")
+	if err != nil {
+		t.Fatalf("read migration: %v", err)
+	}
+	db.MustExec(string(migrations))
+	t.Cleanup(func() { db.Close() })
+	e := engine.New(queue.NewRedisQueue(rc.Addr), store.NewPostgresStore(db))
+	return rest.NewRouter(e)
+}
+
+func TestPOST_Jobs_SubmitsJobAndReturns201(t *testing.T) {
+	srv := newTestServer(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"type":    "send-email",
+		"payload": map[string]any{"to": "a@b.com"},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Errorf("expected 201, got %d — body: %s", rec.Code, rec.Body.String())
+	}
+	var resp map[string]any
+	json.NewDecoder(rec.Body).Decode(&resp)
+	if resp["id"] == "" || resp["id"] == nil {
+		t.Error("expected non-empty job ID in response")
+	}
+}
+
+func TestGET_Jobs_ID_ReturnsJob(t *testing.T) {
+	srv := newTestServer(t)
+
+	body, _ := json.Marshal(map[string]any{"type": "process"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	var created map[string]any
+	json.NewDecoder(rec.Body).Decode(&created)
+	id := created["id"].(string)
+
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/jobs/"+id, nil)
+	rec2 := httptest.NewRecorder()
+	srv.ServeHTTP(rec2, req2)
+
+	if rec2.Code != http.StatusOK {
+		t.Errorf("expected 200, got %d", rec2.Code)
+	}
+}
+
+func TestPOST_Jobs_MissingType_Returns400(t *testing.T) {
+	srv := newTestServer(t)
+
+	body, _ := json.Marshal(map[string]any{"payload": map[string]any{}})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected 400, got %d", rec.Code)
+	}
+}
+
+func TestDELETE_Jobs_ID_CancelsJob(t *testing.T) {
+	srv := newTestServer(t)
+
+	body, _ := json.Marshal(map[string]any{"type": "cancel-me"})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	var created map[string]any
+	json.NewDecoder(rec.Body).Decode(&created)
+	id := created["id"].(string)
+
+	req2 := httptest.NewRequest(http.MethodDelete, "/api/v1/jobs/"+id, nil)
+	rec2 := httptest.NewRecorder()
+	srv.ServeHTTP(rec2, req2)
+
+	if rec2.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d", rec2.Code)
+	}
+}
