@@ -76,6 +76,25 @@ func TestWorkflow_Validate_PassesForValidDAG(t *testing.T) {
 	}
 }
 
+func TestWorkflow_Validate_RejectsDanglingDependency(t *testing.T) {
+	wf, _ := domain.NewWorkflow("pipeline")
+	wf.AddStep("transform", "job", []string{"nonexistent"})
+
+	if err := wf.Validate(); err == nil {
+		t.Error("expected error for dangling dependency reference")
+	}
+}
+
+func TestWorkflow_Validate_RejectsDuplicateStepNames(t *testing.T) {
+	wf, _ := domain.NewWorkflow("pipeline")
+	wf.AddStep("fetch", "fetch-data", nil)
+	wf.AddStep("fetch", "fetch-data-v2", nil)
+
+	if err := wf.Validate(); err == nil {
+		t.Error("expected error for duplicate step name")
+	}
+}
+
 func TestWorkflow_RunnableSteps_ReturnsStepsWithSatisfiedDeps(t *testing.T) {
 	wf, _ := domain.NewWorkflow("pipeline")
 	wf.AddStep("fetch", "fetch-data", nil)

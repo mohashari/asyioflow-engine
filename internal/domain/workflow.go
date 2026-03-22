@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,6 +43,28 @@ func (w *Workflow) AddStep(name, jobType string, dependsOn []string) {
 }
 
 func (w *Workflow) Validate() error {
+	// Validate no duplicate step names
+	seen := make(map[string]bool, len(w.Steps))
+	for _, s := range w.Steps {
+		if seen[s.Name] {
+			return fmt.Errorf("duplicate step name %q in workflow", s.Name)
+		}
+		seen[s.Name] = true
+	}
+
+	// Validate all dependency references point to existing steps
+	stepNames := make(map[string]bool, len(w.Steps))
+	for _, s := range w.Steps {
+		stepNames[s.Name] = true
+	}
+	for _, s := range w.Steps {
+		for _, dep := range s.DependsOn {
+			if !stepNames[dep] {
+				return fmt.Errorf("step %q depends on unknown step %q", s.Name, dep)
+			}
+		}
+	}
+
 	index := map[string]int{}
 	for i, s := range w.Steps {
 		index[s.Name] = i
