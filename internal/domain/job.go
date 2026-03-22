@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -25,6 +26,8 @@ const (
 	PriorityNormal Priority = 5
 	PriorityHigh   Priority = 10
 )
+
+var ErrInvalidTransition = errors.New("invalid status transition")
 
 var validTransitions = map[JobStatus][]JobStatus{
 	StatusPending:   {StatusQueued},
@@ -74,13 +77,21 @@ func (j *Job) TransitionTo(next JobStatus) error {
 			return nil
 		}
 	}
-	return errors.New("invalid status transition: " + string(j.Status) + " -> " + string(next))
+	return fmt.Errorf("%w: %s -> %s", ErrInvalidTransition, j.Status, next)
+}
+
+// RecordAttempt increments the attempt counter and updates UpdatedAt.
+// Call this before transitioning to StatusFailed so retry count is accurate.
+func (j *Job) RecordAttempt() {
+	j.Attempts++
+	j.UpdatedAt = time.Now().UTC()
 }
 
 func (j *Job) CanRetry() bool {
 	return j.Attempts < j.MaxRetries
 }
 
+// exponential backoff: 2^attempts seconds (no jitter)
 func (j *Job) NextRetryDelay() time.Duration {
 	base := math.Pow(2, float64(j.Attempts))
 	return time.Duration(base) * time.Second
