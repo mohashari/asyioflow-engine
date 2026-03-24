@@ -31,7 +31,7 @@ func newEngine(t *testing.T) *engine.Engine {
 
 	q := queue.NewRedisQueue(rc.Addr)
 	s := store.NewPostgresStore(db)
-	return engine.New(q, s)
+	return engine.New(q, s, nil)
 }
 
 func TestEngine_SubmitJob_PersistsAndQueues(t *testing.T) {

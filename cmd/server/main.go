@@ -14,6 +14,7 @@ import (
 	"github.com/mohashari/asyioflow-engine/internal/store"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 )
 
@@ -28,11 +29,14 @@ func main() {
 	}
 	defer db.Close()
 
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
+	defer rdb.Close()
+
 	q := queue.NewRedisQueue(redisAddr)
 	s := store.NewPostgresStore(db)
-	e := engine.New(q, s)
+	e := engine.New(q, s, rdb)
 
-	router := rest.NewRouter(e)
+	router := rest.NewRouter(e, rdb)
 
 	grpcPort := getEnv("GRPC_PORT", "9090")
 	grpcSrv := grpc.NewServer()

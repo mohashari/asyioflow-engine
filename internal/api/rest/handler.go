@@ -2,16 +2,20 @@ package rest
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/mohashari/asyioflow-engine/internal/engine"
 	"github.com/mohashari/asyioflow-engine/internal/metrics"
 	"github.com/mohashari/asyioflow-engine/internal/store"
+	"github.com/redis/go-redis/v9"
 )
 
 type Handler struct {
 	engine *engine.Engine
+	rdb    *redis.Client
 }
 
 type submitRequest struct {
@@ -75,4 +79,40 @@ func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) streamJobs(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming not supported", http.StatusInternalServerError)
+		return
+	}
+
+	pubsub := h.rdb.Subscribe(r.Context(), "job:updates")
+	defer pubsub.Close()
+
+	ch := pubsub.Channel()
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case msg, ok := <-ch:
+			if !ok {
+				return
+			}
+			fmt.Fprintf(w, "data: %s\n\n", msg.Payload)
+			flusher.Flush()
+		case <-ticker.C:
+			fmt.Fprintf(w, ": heartbeat\n\n")
+			flusher.Flush()
+		}
+	}
 }

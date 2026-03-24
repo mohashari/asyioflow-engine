@@ -2,12 +2,14 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/mohashari/asyioflow-engine/internal/domain"
 	"github.com/mohashari/asyioflow-engine/internal/queue"
 	"github.com/mohashari/asyioflow-engine/internal/store"
+	"github.com/redis/go-redis/v9"
 )
 
 var ErrJobNotFound = errors.New("job not found")
@@ -21,10 +23,22 @@ type JobOptions struct {
 type Engine struct {
 	queue queue.Queue
 	store store.Store
+	rdb   *redis.Client // for SSE pub/sub; nil = disabled
 }
 
-func New(q queue.Queue, s store.Store) *Engine {
-	return &Engine{queue: q, store: s}
+func New(q queue.Queue, s store.Store, rdb *redis.Client) *Engine {
+	return &Engine{queue: q, store: s, rdb: rdb}
+}
+
+func (e *Engine) publishJob(ctx context.Context, job *domain.Job) {
+	if e.rdb == nil {
+		return
+	}
+	data, err := json.Marshal(job)
+	if err != nil {
+		return
+	}
+	e.rdb.Publish(ctx, "job:updates", data)
 }
 
 func (e *Engine) SubmitJob(ctx context.Context, jobType string, payload map[string]any, opts JobOptions) (*domain.Job, error) {
@@ -51,6 +65,7 @@ func (e *Engine) SubmitJob(ctx context.Context, jobType string, payload map[stri
 	if err := e.store.UpdateJob(ctx, job); err != nil {
 		return nil, err
 	}
+	e.publishJob(ctx, job)
 	return job, nil
 }
 
@@ -83,6 +98,7 @@ func (e *Engine) FailJob(ctx context.Context, id string, errMsg string) error {
 		if err := e.store.UpdateJob(ctx, job); err != nil {
 			return err
 		}
+		e.publishJob(ctx, job)
 		// Re-queue: transition to Queued
 		if err := job.TransitionTo(domain.StatusQueued); err != nil {
 			return err
@@ -90,7 +106,11 @@ func (e *Engine) FailJob(ctx context.Context, id string, errMsg string) error {
 		if err := e.queue.Push(ctx, job); err != nil {
 			return err
 		}
-		return e.store.UpdateJob(ctx, job)
+		if err := e.store.UpdateJob(ctx, job); err != nil {
+			return err
+		}
+		e.publishJob(ctx, job)
+		return nil
 	}
 
 	// Exhausted retries — move to Dead
@@ -99,7 +119,11 @@ func (e *Engine) FailJob(ctx context.Context, id string, errMsg string) error {
 		job.Status = domain.StatusDead
 		job.UpdatedAt = time.Now().UTC()
 	}
-	return e.store.UpdateJob(ctx, job)
+	if err := e.store.UpdateJob(ctx, job); err != nil {
+		return err
+	}
+	e.publishJob(ctx, job)
+	return nil
 }
 
 func (e *Engine) ListJobs(ctx context.Context, filter store.ListJobsFilter) ([]*domain.Job, error) {
@@ -121,5 +145,9 @@ func (e *Engine) CancelJob(ctx context.Context, id string) error {
 		job.Status = domain.StatusDead
 		job.UpdatedAt = time.Now().UTC()
 	}
-	return e.store.UpdateJob(ctx, job)
+	if err := e.store.UpdateJob(ctx, job); err != nil {
+		return err
+	}
+	e.publishJob(ctx, job)
+	return nil
 }

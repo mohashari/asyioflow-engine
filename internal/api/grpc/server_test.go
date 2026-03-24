@@ -33,7 +33,7 @@ func newGRPCClient(t *testing.T) pb.AysioFlowServiceClient {
 	db.MustExec(string(migrations))
 	t.Cleanup(func() { db.Close() })
 
-	e := engine.New(queue.NewRedisQueue(rc.Addr), store.NewPostgresStore(db))
+	e := engine.New(queue.NewRedisQueue(rc.Addr), store.NewPostgresStore(db), nil)
 	srv := grpc.NewServer()
 	pb.RegisterAysioFlowServiceServer(srv, grpcserver.NewServer(e))
 

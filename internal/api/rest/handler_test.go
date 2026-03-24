@@ -2,11 +2,13 @@ package rest_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/mohashari/asyioflow-engine/internal/api/rest"
 	"github.com/mohashari/asyioflow-engine/internal/engine"
@@ -15,6 +17,7 @@ import (
 	"github.com/mohashari/asyioflow-engine/tests/testutil"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
 
@@ -32,8 +35,10 @@ func newTestServer(t *testing.T) http.Handler {
 	}
 	db.MustExec(string(migrations))
 	t.Cleanup(func() { db.Close() })
-	e := engine.New(queue.NewRedisQueue(rc.Addr), store.NewPostgresStore(db))
-	return rest.NewRouter(e)
+	rdb := redis.NewClient(&redis.Options{Addr: rc.Addr})
+	t.Cleanup(func() { rdb.Close() })
+	e := engine.New(queue.NewRedisQueue(rc.Addr), store.NewPostgresStore(db), rdb)
+	return rest.NewRouter(e, rdb)
 }
 
 func TestPOST_Jobs_SubmitsJobAndReturns201(t *testing.T) {
@@ -115,6 +120,36 @@ func TestDELETE_Jobs_ID_CancelsJob(t *testing.T) {
 	if rec2.Code != http.StatusNoContent {
 		t.Errorf("expected 204, got %d", rec2.Code)
 	}
+}
+
+func TestStreamJobs_SendsEvent(t *testing.T) {
+	if os.Getenv("INTEGRATION") == "" {
+		t.Skip("set INTEGRATION=1 to run")
+	}
+	srv := newTestServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/jobs/stream", nil)
+	ctx, cancel := context.WithTimeout(req.Context(), 3*time.Second)
+	defer cancel()
+	req = req.WithContext(ctx)
+
+	w := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		srv.ServeHTTP(w, req)
+		close(done)
+	}()
+
+	time.Sleep(100 * time.Millisecond)
+	body := `{"type":"sse-test"}`
+	submitReq := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewBufferString(body))
+	submitReq.Header.Set("Content-Type", "application/json")
+	submitW := httptest.NewRecorder()
+	srv.ServeHTTP(submitW, submitReq)
+	require.Equal(t, http.StatusCreated, submitW.Code)
+
+	<-done
+	require.Contains(t, w.Body.String(), "data:")
 }
 
 func TestListJobs(t *testing.T) {
