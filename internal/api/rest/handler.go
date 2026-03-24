@@ -2,6 +2,7 @@ package rest
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -43,7 +44,7 @@ func (h *Handler) submitJob(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	job, err := h.engine.GetJob(r.Context(), id)
-	if err == engine.ErrJobNotFound {
+	if errors.Is(err, engine.ErrJobNotFound) {
 		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
 		return
 	}
@@ -70,7 +71,7 @@ func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	err := h.engine.CancelJob(r.Context(), id)
-	if err == engine.ErrJobNotFound {
+	if errors.Is(err, engine.ErrJobNotFound) {
 		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
 		return
 	}
@@ -82,6 +83,10 @@ func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) streamJobs(w http.ResponseWriter, r *http.Request) {
+	if h.rdb == nil {
+		http.Error(w, "SSE not available: Redis not configured", http.StatusServiceUnavailable)
+		return
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
