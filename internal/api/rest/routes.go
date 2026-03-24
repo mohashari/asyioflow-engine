@@ -16,6 +16,7 @@ func NewRouter(e *engine.Engine) http.Handler {
 	r.Use(middleware.Recoverer)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Get("/jobs", h.listJobs)
 		r.Post("/jobs", h.submitJob)
 		r.Get("/jobs/{id}", h.getJob)
 		r.Delete("/jobs/{id}", h.cancelJob)

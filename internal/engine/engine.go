@@ -102,6 +102,10 @@ func (e *Engine) FailJob(ctx context.Context, id string, errMsg string) error {
 	return e.store.UpdateJob(ctx, job)
 }
 
+func (e *Engine) ListJobs(ctx context.Context, filter store.ListJobsFilter) ([]*domain.Job, error) {
+	return e.store.ListJobs(ctx, filter)
+}
+
 func (e *Engine) CancelJob(ctx context.Context, id string) error {
 	job, err := e.store.GetJob(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {

@@ -15,6 +15,7 @@ import (
 	"github.com/mohashari/asyioflow-engine/tests/testutil"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
+	"github.com/stretchr/testify/require"
 )
 
 func newTestServer(t *testing.T) http.Handler {
@@ -114,4 +115,36 @@ func TestDELETE_Jobs_ID_CancelsJob(t *testing.T) {
 	if rec2.Code != http.StatusNoContent {
 		t.Errorf("expected 204, got %d", rec2.Code)
 	}
+}
+
+func TestListJobs(t *testing.T) {
+	if os.Getenv("INTEGRATION") == "" {
+		t.Skip("set INTEGRATION=1 to run")
+	}
+	srv := newTestServer(t)
+
+	// Submit two jobs first
+	body1 := `{"type":"test-job-1"}`
+	req1 := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewBufferString(body1))
+	req1.Header.Set("Content-Type", "application/json")
+	w1 := httptest.NewRecorder()
+	srv.ServeHTTP(w1, req1)
+	require.Equal(t, http.StatusCreated, w1.Code)
+
+	body2 := `{"type":"test-job-2"}`
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewBufferString(body2))
+	req2.Header.Set("Content-Type", "application/json")
+	w2 := httptest.NewRecorder()
+	srv.ServeHTTP(w2, req2)
+	require.Equal(t, http.StatusCreated, w2.Code)
+
+	// List jobs
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/jobs", nil)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var jobs []map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &jobs))
+	require.GreaterOrEqual(t, len(jobs), 2)
 }

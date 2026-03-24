@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mohashari/asyioflow-engine/internal/engine"
 	"github.com/mohashari/asyioflow-engine/internal/metrics"
+	"github.com/mohashari/asyioflow-engine/internal/store"
 )
 
 type Handler struct {
@@ -48,6 +49,18 @@ func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(job)
+}
+
+func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request) {
+	jobs, err := h.engine.ListJobs(r.Context(), store.ListJobsFilter{Limit: 200})
+	if err != nil {
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(jobs); err != nil {
+		http.Error(w, `{"error":"encode"}`, http.StatusInternalServerError)
+	}
 }
 
 func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
