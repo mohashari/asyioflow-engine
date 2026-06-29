@@ -5,9 +5,12 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	tcredis "github.com/testcontainers/testcontainers-go/modules/redis"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 type RedisContainer struct {
@@ -42,6 +45,11 @@ func StartPostgres(t *testing.T) *PostgresContainer {
 		tcpostgres.WithDatabase("asyioflow_test"),
 		tcpostgres.WithUsername("asyioflow"),
 		tcpostgres.WithPassword("secret"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(30*time.Second),
+		),
 	)
 	if err != nil {
 		t.Fatalf("start postgres: %v", err)

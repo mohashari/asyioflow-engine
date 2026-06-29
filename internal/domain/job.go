@@ -39,17 +39,17 @@ var validTransitions = map[JobStatus][]JobStatus{
 }
 
 type Job struct {
-	ID         string
-	Type       string
-	Payload    map[string]any
-	Status     JobStatus
-	Priority   Priority
-	MaxRetries int
-	Attempts   int
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	RunAt      *time.Time
-	Error      string
+	ID         string         `json:"id"`
+	Type       string         `json:"type"`
+	Payload    map[string]any `json:"payload,omitempty"`
+	Status     JobStatus      `json:"status"`
+	Priority   Priority       `json:"priority"`
+	MaxRetries int            `json:"max_retries"`
+	Attempts   int            `json:"attempts"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	RunAt      *time.Time     `json:"run_at,omitempty"`
+	Error      string         `json:"error,omitempty"`
 }
 
 func NewJob(jobType string, payload map[string]any) (*Job, error) {

@@ -33,7 +33,7 @@ func (s *Server) SubmitJob(ctx context.Context, req *pb.SubmitJobRequest) (*pb.J
 	}
 	job, err := s.engine.SubmitJob(ctx, req.GetType(), payload, opts)
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, err.Error())
+		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
 	return jobToProto(job), nil
 }
@@ -44,7 +44,7 @@ func (s *Server) GetJob(ctx context.Context, req *pb.GetJobRequest) (*pb.JobResp
 		return nil, status.Errorf(codes.NotFound, "job not found")
 	}
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return jobToProto(job), nil
 }
@@ -53,7 +53,7 @@ func (s *Server) CancelJob(ctx context.Context, req *pb.CancelJobRequest) (*pb.C
 	if err := s.engine.CancelJob(ctx, req.GetId()); err == engine.ErrJobNotFound {
 		return nil, status.Errorf(codes.NotFound, "job not found")
 	} else if err != nil {
-		return nil, status.Errorf(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &pb.CancelJobResponse{Success: true}, nil
 }

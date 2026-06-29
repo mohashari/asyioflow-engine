@@ -9,17 +9,17 @@ import (
 )
 
 type WorkflowStep struct {
-	Name      string
-	JobType   string
-	Payload   map[string]any
-	DependsOn []string
+	Name      string         `json:"name"`
+	JobType   string         `json:"job_type"`
+	Payload   map[string]any `json:"payload,omitempty"`
+	DependsOn []string       `json:"depends_on,omitempty"`
 }
 
 type Workflow struct {
-	ID        string
-	Name      string
-	Steps     []WorkflowStep
-	CreatedAt time.Time
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Steps     []WorkflowStep `json:"steps"`
+	CreatedAt time.Time      `json:"created_at"`
 }
 
 func NewWorkflow(name string) (*Workflow, error) {

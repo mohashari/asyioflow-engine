@@ -6,6 +6,7 @@ services:
       dockerfile: deployments/Dockerfile
     ports:
       - "8080:8080"
+      - "9090:9090"
     environment:
       - REDIS_ADDR=redis:6379
       - DATABASE_URL=postgres://asyioflow:secret@postgres:5432/asyioflow?sslmode=disable
